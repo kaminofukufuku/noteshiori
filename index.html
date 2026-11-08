@@ -223,6 +223,11 @@
             const container = document.getElementById('preview3d');
             renderer.setSize(container.clientWidth, container.clientHeight);
             container.appendChild(renderer.domElement);
+            
+            // 初回読み込み時のカメラの縦横比（アスペクト比）を適用
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            
             camera.position.set(0, 150, 250);
             controls = new THREE.OrbitControls(camera, renderer.domElement);
             controls.enablePan = true;

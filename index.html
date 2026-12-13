@@ -126,12 +126,14 @@
     <!-- リアルタイムプレビューエリア（スマホ：上、PC：右） -->
     <main id="preview-viewport" class="relative h-[44%] md:h-full md:flex-1 md:order-2 mat-bg border-b md:border-b-0 md:border-l border-studio-border overflow-hidden flex items-center justify-center touch-none shrink-0">
       
-      <!-- 左上フローティング：操作モード切替 -->
-      <div id="top-mode-bar" class="absolute top-2.5 left-2.5 z-10 flex items-center bg-white/95 backdrop-blur-md border border-studio-border rounded-xl p-0.5 shadow-sm gap-0.5">
-        <button type="button" id="mode-btn-pan" onclick="setInteractionMode('pan')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-studio-ink text-white">
-          <span>表示・移動</span>
-        </button>
-        <button type="button" id="mode-btn-eraser" onclick="setInteractionMode('eraser')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition text-studio-muted hover:bg-stone-100">
+      <!-- 上部中央：「プレビュー」エリア見出し -->
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+        <span class="text-[11px] font-bold tracking-[0.25em] pl-[0.25em] text-stone-500">プレビュー</span>
+      </div>
+
+      <!-- 左上フローティング：1本消す/戻すボタン -->
+      <div id="top-mode-bar" class="absolute top-2.5 left-2.5 z-10 flex items-center bg-white/95 backdrop-blur-md border border-studio-border rounded-xl p-0.5 shadow-sm">
+        <button type="button" id="mode-btn-eraser" onclick="toggleEraserMode()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition text-studio-ink hover:bg-stone-100">
           <span>1本消す/戻す</span>
           <span id="deleted-count-badge" class="hidden ml-0.5 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[9px] font-mono">0</span>
         </button>
@@ -218,11 +220,11 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>対応中
               </span>
             </div>
-            <p class="text-[10px] text-studio-muted truncate">ミリ単位の書き心地を仕立てる専属デザイナー</p>
+            <p class="text-[10px] text-studio-muted truncate">プレビューで試しながら0.5mm単位で仕立てる専属デザイナー</p>
           </div>
         </div>
-        <button type="button" id="btn-prev-step" onclick="goPrevStep()" class="text-[11px] font-bold text-studio-muted hover:text-studio-ink disabled:opacity-30 flex items-center gap-0.5 shrink-0 bg-stone-100 hover:bg-stone-200 px-2.5 py-1 rounded-lg transition" disabled>
-          <span>← 戻る</span>
+        <button type="button" id="btn-prev-step" onclick="goPrevStep()" class="text-[11px] font-bold text-rose-700 hover:text-rose-800 disabled:opacity-30 flex items-center gap-0.5 shrink-0 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition" disabled>
+          <span>← ひとつ前</span>
         </button>
       </div>
 
@@ -238,24 +240,10 @@
         <!-- アシスタントとユーザーの吹き出しがここに並びます -->
       </div>
 
-      <!-- クイック選択肢（タップだけで答えられる大きなカード・チップ群） -->
-      <div id="quick-replies-area" class="bg-studio-surface/95 backdrop-blur-md border-t border-studio-border px-3 pt-2.5 pb-2 shrink-0 max-h-[44%] overflow-y-auto">
-        <!-- 現在のステップに応じた選択肢ボタンがここに表示されます -->
+      <!-- クイック選択肢＆確認ドックエリア -->
+      <div id="quick-replies-area" class="bg-studio-surface/95 backdrop-blur-md border-t border-studio-border px-3 pt-2.5 pb-3 shrink-0 max-h-[58%] overflow-y-auto">
+        <!-- 現在のステップに応じた確認ボタン・選択肢ボタン・0.5mm/0.05mm数値入力フォームが表示されます -->
       </div>
-
-      <!-- フリーテキスト入力バー（自然言語や具体的な数値でも回答・変更可能） -->
-      <form onsubmit="handleFreeTextSubmit(event)" class="bg-studio-surface border-t border-studio-border px-3 py-2 flex items-center gap-2 shrink-0">
-        <input 
-          type="text" 
-          id="chat-input" 
-          placeholder="自由に入力もOK（例：薄い青、7mm、A4、大学ノート…）" 
-          autocomplete="off"
-          class="flex-1 min-w-0 bg-stone-100 focus:bg-white border border-studio-border focus:border-studio-ink rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none transition"
-        >
-        <button type="submit" class="bg-studio-ink hover:bg-stone-800 active:scale-95 text-white rounded-xl px-4 py-2.5 text-xs font-bold shrink-0 transition shadow-xs">
-          送信
-        </button>
-      </form>
     </section>
 
   </div>
@@ -279,62 +267,14 @@
     const TOTAL_STEPS = 7;
 
     /**
-     * ルールベース用：NGワード（無理な要望）辞書
-     * ※他キーワードより最優先でチェックし、誤反応を防ぎます
-     */
-    const NG_RULES = [
-      {
-        words: ['イラスト', '絵', '写真', '画像', '星', 'ハート', '花', '猫', '犬', 'キャラ', '図形', '地図', 'グラフ', 'アイコン'],
-        reason: '私の方では、イラストや図形・写真の描画は承っておりません（無理なんです…）。シンプルな罫線・方眼・ドットのみデザインできます！'
-      },
-      {
-        words: ['日付', 'タイトル', '見出し', 'ページ番号', 'ナンバー', '曜日', '名前欄', '文字を入れて', 'テキスト'],
-        reason: '文字や日付欄・ページ番号のレイアウトは対応外なんです（無理です）。書き手が自由に使える無地の罫線設計を専門にしています！'
-      },
-      {
-        words: ['分割', '2段', '3段', 'コーネル', 'todo', 'チェックリスト', 'カレンダー', 'スケジュール', '家計簿', '日記', '原稿用紙', '楽譜', '五線譜'],
-        reason: 'エリア分割や専用フォーマットの作成は仕組み上できないんです（無理です）。'
-      },
-      {
-        words: ['紫', 'パープル', 'ピンク', '桃色', 'オレンジ', '橙', '黄色', 'イエロー', '茶色', 'ブラウン', '水玉', '虹', 'グラデーション', '背景色', '紙の色'],
-        reason: 'そのお色や背景色の変更は今回のカラー見本にないため対応できません（無理です）。青・緑・赤・黒・グレーの濃淡からお選びください！'
-      },
-      {
-        words: ['天気', 'ニュース', 'おすすめ', '教えて', '要約', '翻訳', 'レシピ', '占い', '雑談', 'こんにちは', 'おはよう', 'こんばんは'],
-        reason: 'すみません、雑談や一般的なご質問にはお答えできないんです（無理です）。ぜひ理想のノートのサイズや罫線、色をお聞かせください！'
-      }
-    ];
-
-    /**
-     * ルールベース用：複合色・濃淡辞書（長い表現・修飾語付きを優先配置）
-     */
-    const COLOR_DICT = [
-      { words: ['薄い青', '薄青', 'ライトブルー', '水色', '淡い青'], color: '#2563EB', opacity: 0.35, label: '薄いブルー（淡色）' },
-      { words: ['濃い青', '濃青', 'ダークブルー', '紺', 'ネイビー'], color: '#1E3A8A', opacity: 0.90, label: '濃いブルー（ネイビー）' },
-      { words: ['青', 'ブルー'], color: '#2563EB', opacity: 0.70, label: '爽やかブルー' },
-
-      { words: ['薄い赤', '薄赤', 'ライトレッド', '淡い赤'], color: '#DC2626', opacity: 0.35, label: '薄いレッド（淡色）' },
-      { words: ['濃い赤', '濃赤', 'ダークレッド', 'えんじ'], color: '#991B1B', opacity: 0.88, label: '濃いレッド' },
-      { words: ['赤', 'レッド'], color: '#DC2626', opacity: 0.65, label: 'アクセントレッド' },
-
-      { words: ['薄い緑', '薄緑', 'ライトグリーン', '黄緑', '淡い緑'], color: '#15803D', opacity: 0.35, label: '薄いグリーン（淡色）' },
-      { words: ['濃い緑', '濃緑', 'ダークグリーン', '深緑'], color: '#14532D', opacity: 0.88, label: '濃いグリーン' },
-      { words: ['緑', 'グリーン'], color: '#15803D', opacity: 0.70, label: '落ち着きグリーン' },
-
-      { words: ['薄いグレー', '薄グレー', 'ライトグレー', '薄い灰', '淡いグレー'], color: '#9CA3AF', opacity: 0.55, label: 'ライトグレー（薄め）' },
-      { words: ['濃いグレー', '濃グレー', 'ダークグレー', '濃い灰'], color: '#4B5563', opacity: 0.85, label: 'ダークグレー（濃め）' },
-      { words: ['グレー', '灰'], color: '#6B7280', opacity: 0.75, label: '標準グレー' },
-
-      { words: ['薄い黒', '薄墨', 'チャコール'], color: '#1A1A1A', opacity: 0.45, label: '薄墨グレー' },
-      { words: ['黒', 'ブラック', '墨'], color: '#1A1A1A', opacity: 0.85, label: 'くっきり墨黒' }
-    ];
-
-    /**
      * 初期状態（state）の生成
      */
     function createDefaultState() {
       return {
         step: 1,
+        pendingConfirm: false,
+        pendingSummary: '',
+        customInputOpen: false,
         lastTopic: 'spacing',
         paper: {
           preset: 'B5',
@@ -353,7 +293,7 @@
           ruleType: 'ruled-solid',
           spacing: 7.0,
           thickness: 0.25,
-          dotDiameter: 0.6,
+          dotDiameter: 0.60,
           color: '#6B7280',
           opacity: 0.75,
           deletedKeys: {}
@@ -594,12 +534,11 @@
      */
     function getEffectiveMarginNote() {
       const info = buildPageCommands(false, false);
-      const fmt = (v) => Number.isInteger(Math.round(v * 10) / 10) ? v.toFixed(0) : v.toFixed(1);
       const isGridOrDot = state.rule.ruleType.startsWith('grid') || state.rule.ruleType === 'dot';
       if (isGridOrDot) {
-        return `（端数カット自動中央寄せ：実余白 上下${fmt(info.mTop)}mm / 左右${fmt(info.mLeft)}mm）`;
+        return `（端数カット自動中央寄せ：実余白 上下${fmtMm(info.mTop)}mm / 左右${fmtMm(info.mLeft)}mm）`;
       }
-      return `（余白 上下${fmt(info.mTop)}mm / 左右${fmt(info.mLeft)}mm）`;
+      return `（余白 上下${fmtMm(info.mTop)}mm / 左右${fmtMm(info.mLeft)}mm）`;
     }
 
     /**
@@ -851,7 +790,7 @@
       const typeLabel = RULE_TYPE_LABELS[state.rule.ruleType] || '';
       const specBadge = document.getElementById('header-spec-badge');
       if (specBadge) {
-        specBadge.textContent = `${state.paper.preset} (${state.paper.width}×${state.paper.height}mm) / ${typeLabel} / ${state.rule.spacing}mm`;
+        specBadge.textContent = `${state.paper.preset} (${fmtMm(state.paper.width)}×${fmtMm(state.paper.height)}mm) / ${typeLabel} / ${fmtMm(state.rule.spacing)}mm`;
       }
 
       const totalDeleted = Object.keys(state.rule.deletedKeys || {}).length;
@@ -881,35 +820,48 @@
     }
 
     /**
-     * 表示・移動モード と 1本消す/戻すモード のUI切替（完了ドックの表示制御含む）
+     * 表示・移動モード と 1本消す/戻すモード のUI切替
      */
     function updateModeButtonsUI() {
-      const modes = ['pan', 'eraser'];
-      modes.forEach(m => {
-        const btn = document.getElementById(`mode-btn-${m}`);
-        if (!btn) return;
-        const isActive = state.view.interactionMode === m;
-        if (m === 'eraser' && isActive) {
-          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-rose-600 text-white';
-        } else if (isActive) {
-          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-studio-ink text-white';
+      const eraserBtn = document.getElementById('mode-btn-eraser');
+      const isEraser = state.view.interactionMode === 'eraser';
+      if (eraserBtn) {
+        if (isEraser) {
+          eraserBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition bg-rose-600 text-white';
         } else {
-          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition text-studio-muted hover:bg-stone-100';
+          eraserBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition text-studio-ink hover:bg-stone-100';
         }
-      });
+      }
 
       const banner = document.getElementById('mode-helper-banner');
       const actionDock = document.getElementById('eraser-action-dock');
       const dockUndo = document.getElementById('btn-dock-undo');
       const dockRestore = document.getElementById('btn-dock-restore');
       const totalDeleted = Object.keys(state.rule.deletedKeys || {}).length;
-      const isEraser = state.view.interactionMode === 'eraser';
 
       if (banner) banner.classList.toggle('hidden', !isEraser);
       if (actionDock) {
         actionDock.classList.toggle('hidden', !isEraser);
         if (dockUndo) dockUndo.classList.toggle('hidden', state.deleteHistory.length === 0);
         if (dockRestore) dockRestore.classList.toggle('hidden', totalDeleted === 0);
+      }
+    }
+
+    function toggleEraserMode() {
+      if (state.view.interactionMode === 'eraser') {
+        finishEraserMode();
+      } else {
+        setInteractionMode('eraser');
+      }
+    }
+
+    function finishEraserMode() {
+      const totalDeleted = Object.keys(state.rule.deletedKeys || {}).length;
+      setInteractionMode('pan');
+      if (totalDeleted > 0) {
+        showToast(`${totalDeleted}本の消去を確定しました`);
+      } else {
+        showToast('通常表示に戻りました');
       }
     }
 
@@ -1117,9 +1069,328 @@
     }
 
     /**
-     * ステップごとの質問文とクイック選択肢を描画（デザイナーの提案口調）
+     * 前のステップに戻る際のラベル（例：「罫線に戻る」）を返す
+     */
+    function getPrevStepBackLabel(step) {
+      if (step === 2) return '罫線に戻る';
+      if (step === 3) return '用紙サイズに戻る';
+      if (step === 4) return '線の間隔に戻る';
+      if (step === 5) return state.rule.ruleType === 'dot' ? 'ドットの大きさに戻る' : '線の太さに戻る';
+      if (step === 6) return 'インクの色に戻る';
+      if (step === 7) return '余白と外枠に戻る';
+      return 'ひとつ前に戻る';
+    }
+
+    /**
+     * 数値を0.5mm刻みに丸めて範囲内にクランプするヘルパー
+     */
+    function snapHalfMm(val, min, max, fallback) {
+      const n = parseFloat(val);
+      if (isNaN(n)) return fallback;
+      const snapped = Math.round(n * 2) / 2;
+      return Math.min(max, Math.max(min, snapped));
+    }
+
+    /**
+     * 数値を0.05mm刻みに丸めて範囲内にクランプするヘルパー
+     */
+    function snapPointZeroFiveMm(val, min, max, fallback) {
+      const n = parseFloat(val);
+      if (isNaN(n)) return fallback;
+      const snapped = Math.round(n * 20) / 20;
+      const clamped = Math.min(max, Math.max(min, snapped));
+      return Math.round(clamped * 100) / 100;
+    }
+
+    /**
+     * 0.05mm単位の小数表示整形（常に小数点以下2桁表示：例 0.25, 0.30）
+     */
+    function fmtFineMm(v) {
+      const rounded = Math.round(v * 100) / 100;
+      return rounded.toFixed(2);
+    }
+
+    /**
+     * 小数表示整形（整数なら .0 なし、0.5なら .5 表示）
+     */
+    function fmtMm(v) {
+      const rounded = Math.round(v * 10) / 10;
+      return Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1);
+    }
+
+    /**
+     * 試作確認（「〜でいいですか？」）と次ステップへの遷移管理
+     */
+    const STEP_NAMES = {
+      1: '罫線の種類',
+      2: '用紙サイズ',
+      3: '間隔（行間・マス目）',
+      4: '線の太さ・ドット径',
+      5: 'インクの色と濃さ',
+      6: '余白と外枠',
+      7: '仕上げ'
+    };
+
+    /**
+     * リアルタイム数値入力中に再描画なしで確認バーのサマリーと次ステップボタンだけ同期する
+     */
+    function syncLiveConfirmBar(summaryText) {
+      state.pendingConfirm = true;
+      state.pendingSummary = summaryText;
+
+      const confirmLabel = document.getElementById('live-confirm-summary');
+      if (confirmLabel) {
+        confirmLabel.textContent = `表示中：${summaryText}`;
+      }
+    }
+
+    function enterPreviewConfirm(summaryText, extraNote = '') {
+      state.pendingConfirm = true;
+      state.pendingSummary = summaryText;
+      const noteHtml = extraNote ? `<p class="text-[11px] text-studio-muted mt-1">${extraNote}</p>` : '';
+      appendMessage('bot', `
+        <p>上のプレビューに<b>「${escapeHtml(summaryText)}」</b>を反映しました！</p>
+        <p class="font-bold text-studio-ink mt-0.5">こちらでいいですか？よろしければ「はい、これで進みます」を押してくださいね。</p>
+        ${noteHtml}
+      `);
+      renderQuickControls();
+    }
+
+    /**
+     * 「自分で入力する」フォームの開閉とリアルタイム数値操作（0.5mm / 0.05mm刻み）
+     * 開いた時点で確認バー（はい、これで進みます）をあらかじめ表示し、スピンボタン連打時にレイアウト変化で途切れないようにする
+     */
+    function toggleCustomForm() {
+      state.customInputOpen = !state.customInputOpen;
+      if (state.customInputOpen) {
+        state.pendingConfirm = true;
+        state.pendingSummary = getCurrentStepSummary();
+      }
+      renderQuickControls();
+    }
+
+    function nudgeCustomPaper(axis, delta) {
+      const el = document.getElementById(axis === 'w' ? 'custom-paper-w' : 'custom-paper-h');
+      if (!el) return;
+      const next = snapHalfMm(parseFloat(el.value || 100) + delta, 30, 600, 100);
+      el.value = next;
+      onLiveCustomPaperInput(true);
+    }
+
+    function onLiveCustomPaperInput(normalizeFields = false) {
+      const wEl = document.getElementById('custom-paper-w');
+      const hEl = document.getElementById('custom-paper-h');
+      const rawW = parseFloat(wEl ? wEl.value : NaN);
+      const rawH = parseFloat(hEl ? hEl.value : NaN);
+      if (isNaN(rawW) || isNaN(rawH) || rawW < 30 || rawH < 30) return;
+
+      const w = snapHalfMm(rawW, 30, 600, state.paper.width);
+      const h = snapHalfMm(rawH, 30, 600, state.paper.height);
+      if (normalizeFields) {
+        if (wEl) wEl.value = w;
+        if (hEl) hEl.value = h;
+      }
+
+      state.paper = { preset: 'CUSTOM', width: w, height: h };
+      state.customInputOpen = true;
+      state.lastTopic = 'paper';
+      refreshAll();
+      fitPageToViewport();
+
+      const label = `カスタムサイズ（${fmtMm(w)}×${fmtMm(h)}mm）`;
+      syncLiveConfirmBar(label);
+    }
+
+    function nudgeCustomSpacing(delta) {
+      const el = document.getElementById('custom-spacing-val');
+      if (!el) return;
+      const next = snapHalfMm(parseFloat(el.value || 5) + delta, 0.5, 50, 5.0);
+      el.value = next;
+      onLiveCustomSpacingInput(true);
+    }
+
+    function onLiveCustomSpacingInput(normalizeField = false) {
+      const el = document.getElementById('custom-spacing-val');
+      const rawVal = parseFloat(el ? el.value : NaN);
+      if (isNaN(rawVal) || rawVal < 0.5) return;
+
+      const val = snapHalfMm(rawVal, 0.5, 50, state.rule.spacing);
+      if (normalizeField && el) el.value = val;
+
+      state.rule.spacing = val;
+      state.rule.deletedKeys = {};
+      state.deleteHistory = [];
+      state.customInputOpen = true;
+      state.lastTopic = 'spacing';
+      refreshAll();
+
+      const label = `間隔 ${fmtMm(val)}mm`;
+      syncLiveConfirmBar(label);
+    }
+
+    function nudgeCustomThickness(delta) {
+      const el = document.getElementById('custom-thickness-val');
+      if (!el) return;
+      const next = snapPointZeroFiveMm(parseFloat(el.value || 0.25) + delta, 0.05, 3.00, 0.25);
+      el.value = fmtFineMm(next);
+      onLiveCustomThicknessInput(true);
+    }
+
+    function onLiveCustomThicknessInput(normalizeField = false) {
+      const el = document.getElementById('custom-thickness-val');
+      const rawVal = parseFloat(el ? el.value : NaN);
+      if (isNaN(rawVal) || rawVal < 0.05) return;
+
+      const val = snapPointZeroFiveMm(rawVal, 0.05, 3.00, state.rule.thickness);
+      if (normalizeField && el) el.value = fmtFineMm(val);
+
+      state.rule.thickness = val;
+      state.customInputOpen = true;
+      state.lastTopic = 'thickness';
+      refreshAll();
+
+      const label = `線の太さ ${fmtFineMm(val)}mm`;
+      syncLiveConfirmBar(label);
+    }
+
+    function nudgeCustomDot(delta) {
+      const el = document.getElementById('custom-dot-val');
+      if (!el) return;
+      const next = snapPointZeroFiveMm(parseFloat(el.value || 0.60) + delta, 0.10, 5.00, 0.60);
+      el.value = fmtFineMm(next);
+      onLiveCustomDotInput(true);
+    }
+
+    function onLiveCustomDotInput(normalizeField = false) {
+      const el = document.getElementById('custom-dot-val');
+      const rawVal = parseFloat(el ? el.value : NaN);
+      if (isNaN(rawVal) || rawVal < 0.10) return;
+
+      const val = snapPointZeroFiveMm(rawVal, 0.10, 5.00, state.rule.dotDiameter);
+      if (normalizeField && el) el.value = fmtFineMm(val);
+
+      state.rule.dotDiameter = val;
+      state.customInputOpen = true;
+      state.lastTopic = 'thickness';
+      refreshAll();
+
+      const label = `ドットの大きさ ${fmtFineMm(val)}mm`;
+      syncLiveConfirmBar(label);
+    }
+
+    function onLiveCustomMarginsInput(normalizeFields = false) {
+      const tEl = document.getElementById('custom-margin-top');
+      const bEl = document.getElementById('custom-margin-bottom');
+      const lEl = document.getElementById('custom-margin-left');
+      const rEl = document.getElementById('custom-margin-right');
+      const fEl = document.getElementById('custom-frame-border');
+
+      const rawT = parseFloat(tEl ? tEl.value : NaN);
+      const rawB = parseFloat(bEl ? bEl.value : NaN);
+      const rawL = parseFloat(lEl ? lEl.value : NaN);
+      const rawR = parseFloat(rEl ? rEl.value : NaN);
+      if (isNaN(rawT) || isNaN(rawB) || isNaN(rawL) || isNaN(rawR)) return;
+
+      const maxV = Math.max(0, Math.floor((state.paper.height - 5) / 2));
+      const maxH = Math.max(0, Math.floor((state.paper.width - 5) / 2));
+
+      const top = snapHalfMm(rawT, 0, maxV, state.margins.top);
+      const bottom = snapHalfMm(rawB, 0, maxV, state.margins.bottom);
+      const left = snapHalfMm(rawL, 0, maxH, state.margins.left);
+      const right = snapHalfMm(rawR, 0, maxH, state.margins.right);
+      const frameBorder = fEl ? fEl.checked : false;
+
+      if (normalizeFields) {
+        if (tEl) tEl.value = top;
+        if (bEl) bEl.value = bottom;
+        if (lEl) lEl.value = left;
+        if (rEl) rEl.value = right;
+      }
+
+      state.margins = { top, bottom, left, right };
+      state.frameBorder = frameBorder;
+      state.customInputOpen = true;
+      state.lastTopic = 'margins';
+      refreshAll();
+
+      const label = `余白 上${fmtMm(top)}・下${fmtMm(bottom)}・左${fmtMm(left)}・右${fmtMm(right)}mm（${frameBorder ? '外枠あり' : '外枠なし'}）`;
+      syncLiveConfirmBar(label);
+    }
+
+    function confirmCurrentStepAndAdvance() {
+      if (state.step >= TOTAL_STEPS) return;
+      const confirmedText = state.pendingSummary || getCurrentStepSummary();
+      appendMessage('user', `はい、「${escapeHtml(confirmedText)}」で決定します`);
+
+      state.pendingConfirm = false;
+      state.pendingSummary = '';
+      state.customInputOpen = false;
+      state.step += 1;
+      renderCurrentStepPrompt();
+    }
+
+    function getCurrentStepSummary() {
+      if (state.step === 1) return RULE_TYPE_LABELS[state.rule.ruleType] || '';
+      if (state.step === 2) return `${state.paper.preset} (${fmtMm(state.paper.width)}×${fmtMm(state.paper.height)}mm)`;
+      if (state.step === 3) return `間隔 ${fmtMm(state.rule.spacing)}mm`;
+      if (state.step === 4) {
+        return state.rule.ruleType === 'dot'
+          ? `ドット径 ${fmtFineMm(state.rule.dotDiameter)}mm`
+          : `線の太さ ${fmtFineMm(state.rule.thickness)}mm`;
+      }
+      if (state.step === 5) return `選択中のカラー`;
+      if (state.step === 6) {
+        return `上${fmtMm(state.margins.top)}・下${fmtMm(state.margins.bottom)}・左${fmtMm(state.margins.left)}・右${fmtMm(state.margins.right)}mm（${state.frameBorder ? '外枠あり' : '外枠なし'}）`;
+      }
+      return '';
+    }
+
+    /**
+     * ステップごとの最初の質問メッセージを追加し、選択肢エリアを描画
      */
     function renderCurrentStepPrompt(isInitial = false) {
+      const step = state.step;
+      let questionHtml = '';
+
+      if (step === 1) {
+        questionHtml = isInitial
+          ? `<p class="font-bold">はじめまして！専属ノートデザイナーの栞（しおり）です。</p><p>あなたの用途にぴったり合う、世界にひとつのノートを一緒に仕立てましょう！まずはベースとなる<b>罫線の種類</b>を選んで、プレビューで雰囲気を見てみませんか？</p>`
+          : `<p>ベースの<b>罫線デザイン</b>ですね。気になるものをタップすると、上のプレビューですぐに試作できますよ。</p>`;
+      } else if (step === 2) {
+        questionHtml = `<p>ありがとうございます！次は<b>用紙サイズ</b>を決めましょう。定番サイズをタップするか、下の数値欄から<b>0.5mm単位</b>で好きな寸法を直接入力できます。</p>`;
+      } else if (step === 3) {
+        questionHtml = `<p>続いて、書き心地を左右する<b>間隔（行間・マス目）</b>を選びましょう。定番の間隔のほか、下の数値欄から<b>0.5mm単位</b>で細かいピッチも直接調整できますよ。</p>`;
+      } else if (step === 4) {
+        const isDot = state.rule.ruleType === 'dot';
+        questionHtml = isDot
+          ? `<p>ディテールにもこだわりましょう！<b>ドットの大きさ</b>をプリセットから選ぶか、下の数値欄で<b>0.05mm単位</b>の細かいドット径を試作してみてください。</p>`
+          : `<p>ディテールにもこだわりましょう！<b>線の太さ</b>をプリセットから選ぶか、下の数値欄で<b>0.05mm単位</b>の繊細な太さを試作してみてください。</p>`;
+      } else if (step === 5) {
+        questionHtml = `<p>ノートの印象を決める<b>インクの色と濃さ</b>を選びましょう。気になる色をタップすると、紙の上での発色をすぐに試作できます！</p>`;
+      } else if (step === 6) {
+        questionHtml = `<p>いよいよ仕上げです！<b>周りの余白と外枠</b>を決めましょう。定番バランスを試作するか、下の数値欄から<b>0.5mm単位</b>で上下左右を個別に設定できます。</p>`;
+      } else if (step === 7) {
+        const typeLabel = RULE_TYPE_LABELS[state.rule.ruleType] || '';
+        const marginNote = getEffectiveMarginNote();
+        questionHtml = `
+          <p class="font-bold text-emerald-700">お待たせしました！オリジナルノートの完成です✨</p>
+          <p class="text-xs bg-stone-50 border border-studio-border rounded-xl p-2 font-mono">
+            ・用紙：${state.paper.preset} (${fmtMm(state.paper.width)}×${fmtMm(state.paper.height)}mm)<br>
+            ・罫線：${typeLabel} / 間隔 ${fmtMm(state.rule.spacing)}mm<br>
+            ・配置：${marginNote.replace(/^（|）$/g, '')}
+          </p>
+          <p class="text-xs text-studio-muted">ミリ単位の印刷用PDFをすぐにお渡しできます。特定の線だけ抜きたいときは、上の「1本消す/戻す」から教えてくださいね。</p>
+        `;
+      }
+
+      appendMessage('bot', questionHtml);
+      renderQuickControls();
+    }
+
+    /**
+     * 画面下部のクイック操作パネルのみを再描画（選択中ハイライト・確認バー・カスタム数値入力・赤い戻るボタン）
+     */
+    function renderQuickControls() {
       const step = state.step;
       const stepBadge = document.getElementById('step-badge');
       const progressBar = document.getElementById('progress-bar');
@@ -1129,100 +1400,207 @@
       if (stepBadge) stepBadge.textContent = `STEP ${step}/${TOTAL_STEPS}`;
       if (progressBar) progressBar.style.width = `${Math.round((step / TOTAL_STEPS) * 100)}%`;
       if (prevBtn) prevBtn.disabled = step <= 1;
+      if (!quickArea) return;
 
-      let questionHtml = '';
+      // 緑色の「はい、これで進みます」ボタンと同じ横幅・高さ・パディング・角丸の赤い戻るボタン
+      const redFullBackBtnHtml = step > 1
+        ? `
+          <button type="button" onclick="goPrevStep()" class="w-full bg-rose-600 hover:bg-rose-700 active:scale-98 text-white rounded-xl py-2.5 px-4 text-xs sm:text-sm font-bold shadow-xs flex items-center justify-center gap-1.5 transition">
+            <span>← ${escapeHtml(getPrevStepBackLabel(step))}</span>
+          </button>
+        `
+        : '';
+
+      // 数値入力時にレイアウトがずれて入力が途切れないよう、STEP 1〜6では確認バーを常時固定表示する
+      let confirmBarHtml = '';
+      if (step < TOTAL_STEPS) {
+        const nextName = STEP_NAMES[step + 1] || '次の工程';
+        const displaySummary = state.pendingSummary || getCurrentStepSummary();
+        confirmBarHtml = `
+          <div id="live-confirm-bar" class="mb-2.5 bg-emerald-50 border-2 border-emerald-500 rounded-xl p-2.5 space-y-2 shadow-xs">
+            <div class="flex items-center justify-between gap-2">
+              <div id="live-confirm-summary" class="text-[11px] font-bold text-emerald-900 truncate">表示中：${escapeHtml(displaySummary)}</div>
+              <div class="text-[10px] text-emerald-700 shrink-0">他候補で見比べOK</div>
+            </div>
+            <div class="space-y-1.5">
+              <button type="button" onclick="confirmCurrentStepAndAdvance()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl py-2.5 px-4 text-xs sm:text-sm font-bold shadow-xs flex items-center justify-center gap-1.5 transition">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                <span>はい、これで進みます（次：${nextName}）</span>
+              </button>
+              ${redFullBackBtnHtml}
+            </div>
+          </div>
+        `;
+      }
+
       let buttonsHtml = '';
 
       if (step === 1) {
-        questionHtml = isInitial
-          ? `<p class="font-bold">はじめまして！専属ノートデザイナーの栞（しおり）です。</p><p>あなたの用途にぴったり合う、世界にひとつのノートを一緒に仕立てましょう！まずはベースとなる<b>罫線の種類</b>から決めていきましょうか。</p>`
-          : `<p>ベースの<b>罫線デザイン</b>ですね。どれから仕立てましょうか？</p>`;
+        const rt = state.rule.ruleType;
         buttonsHtml = `
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            ${buildChoiceBtn('横罫 (実線)', '定番の横ライン', "answerStep1('ruled-solid', '横罫（実線）')")}
-            ${buildChoiceBtn('横罫 (点線)', 'やさしい点線', "answerStep1('ruled-dotted', '横罫（点線）')")}
-            ${buildChoiceBtn('方眼 (実線)', '図や表も書きやすい', "answerStep1('grid-solid', '方眼（実線）')")}
-            ${buildChoiceBtn('方眼 (点線)', '主張しすぎない方眼', "answerStep1('grid-dotted', '方眼（点線）')")}
-            ${buildChoiceBtn('ドット方眼', 'バレットジャーナルに', "answerStep1('dot', 'ドット方眼')")}
-            ${buildChoiceBtn('縦罫 (実線)', '縦書き・原稿用に', "answerStep1('vert-solid', '縦罫（実線）')")}
+            ${buildChoiceBtn('横罫 (実線)', '定番の横ライン', "previewStep1('ruled-solid', '横罫（実線）')", rt === 'ruled-solid')}
+            ${buildChoiceBtn('横罫 (点線)', 'やさしい点線', "previewStep1('ruled-dotted', '横罫（点線）')", rt === 'ruled-dotted')}
+            ${buildChoiceBtn('方眼 (実線)', '図や表も書きやすい', "previewStep1('grid-solid', '方眼（実線）')", rt === 'grid-solid')}
+            ${buildChoiceBtn('方眼 (点線)', '主張しすぎない方眼', "previewStep1('grid-dotted', '方眼（点線）')", rt === 'grid-dotted')}
+            ${buildChoiceBtn('ドット方眼', 'バレットジャーナルに', "previewStep1('dot', 'ドット方眼')", rt === 'dot')}
+            ${buildChoiceBtn('縦罫 (実線)', '縦書き・原稿用に', "previewStep1('vert-solid', '縦罫（実線）')", rt === 'vert-solid')}
           </div>
         `;
       } else if (step === 2) {
-        questionHtml = `<p>素敵ですね！次は、手に持ったときや机に広げたときの印象を決める<b>用紙サイズ</b>を選びましょう。</p>`;
+        const pr = state.paper.preset;
         buttonsHtml = `
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            ${buildChoiceBtn('B5 (182×257mm)', '大学ノート定番', "answerStep2('B5', 182, 257, 'B5サイズ')")}
-            ${buildChoiceBtn('A4 (210×297mm)', 'たっぷり書ける大判', "answerStep2('A4', 210, 297, 'A4サイズ')")}
-            ${buildChoiceBtn('A5 (148×210mm)', '持ち歩きやすい手帳判', "answerStep2('A5', 148, 210, 'A5サイズ')")}
-            ${buildChoiceBtn('バイブル (95×170mm)', 'システム手帳リフィル', "answerStep2('BIBLE', 95, 170, 'バイブルサイズ')")}
-            ${buildChoiceBtn('B6 (128×182mm)', 'コンパクトな単行本判', "answerStep2('B6', 128, 182, 'B6サイズ')")}
-            ${buildChoiceBtn('A4 横向き (297×210)', 'アイデアスケッチに', "answerStep2('A4-L', 297, 210, 'A4横向き')")}
+            ${buildChoiceBtn('B5 (182×257mm)', '大学ノート定番', "previewStep2('B5', 182, 257, 'B5サイズ（182×257mm）')", pr === 'B5')}
+            ${buildChoiceBtn('A4 (210×297mm)', 'たっぷり書ける大判', "previewStep2('A4', 210, 297, 'A4サイズ（210×297mm）')", pr === 'A4')}
+            ${buildChoiceBtn('A5 (148×210mm)', '持ち歩きやすい手帳判', "previewStep2('A5', 148, 210, 'A5サイズ（148×210mm）')", pr === 'A5')}
+            ${buildChoiceBtn('バイブル (95×170mm)', 'システム手帳リフィル', "previewStep2('BIBLE', 95, 170, 'バイブルサイズ（95×170mm）')", pr === 'BIBLE')}
+            ${buildChoiceBtn('B6 (128×182mm)', 'コンパクトな単行本判', "previewStep2('B6', 128, 182, 'B6サイズ（128×182mm）')", pr === 'B6')}
+          </div>
+          <div class="mt-2 bg-stone-50 border border-studio-border rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-studio-ink">直接数値を入力（0.5mm刻み・即時反映）</span>
+              <span class="text-[10px] font-mono text-studio-muted">30〜600mm</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-1">幅 W (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="nudgeCustomPaper('w', -0.5)" class="w-8 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">-0.5</button>
+                  <input type="number" id="custom-paper-w" step="0.5" min="30" max="600" value="${state.paper.width}" oninput="onLiveCustomPaperInput(false)" onchange="onLiveCustomPaperInput(true)" class="w-full min-w-0 text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+                  <button type="button" onclick="nudgeCustomPaper('w', 0.5)" class="w-8 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">+0.5</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-1">高さ H (mm)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="nudgeCustomPaper('h', -0.5)" class="w-8 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">-0.5</button>
+                  <input type="number" id="custom-paper-h" step="0.5" min="30" max="600" value="${state.paper.height}" oninput="onLiveCustomPaperInput(false)" onchange="onLiveCustomPaperInput(true)" class="w-full min-w-0 text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+                  <button type="button" onclick="nudgeCustomPaper('h', 0.5)" class="w-8 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">+0.5</button>
+                </div>
+              </div>
+            </div>
           </div>
         `;
       } else if (step === 3) {
-        questionHtml = `<p>続いて、文字の書きやすさを左右する<b>行間（線の間隔）</b>を決めましょう。</p><p class="text-xs text-studio-muted">※端数が出て不格好にならないよう、私の方で紙の中央に美しく収まる余白へ自動微調整しますね。</p>`;
+        const sp = state.rule.spacing;
         buttonsHtml = `
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            ${buildChoiceBtn('5.0 mm', '細かい・方眼定番', "answerStep3(5.0, '5.0mm')")}
-            ${buildChoiceBtn('6.0 mm (B罫)', 'すっきり細め', "answerStep3(6.0, '6.0mm（B罫）')")}
-            ${buildChoiceBtn('7.0 mm (A罫)', '標準的で書きやすい', "answerStep3(7.0, '7.0mm（A罫）')")}
-            ${buildChoiceBtn('8.0 mm', 'ゆったり大きめ', "answerStep3(8.0, '8.0mm（ゆったり）')")}
+            ${buildChoiceBtn('5.0 mm', '細かい・方眼定番', "previewStep3(5.0, '5.0mm')", sp === 5.0)}
+            ${buildChoiceBtn('6.0 mm (B罫)', 'すっきり細め', "previewStep3(6.0, '6.0mm（B罫）')", sp === 6.0)}
+            ${buildChoiceBtn('7.0 mm (A罫)', '標準的で書きやすい', "previewStep3(7.0, '7.0mm（A罫）')", sp === 7.0)}
+            ${buildChoiceBtn('8.0 mm', 'ゆったり大きめ', "previewStep3(8.0, '8.0mm（ゆったり）')", sp === 8.0)}
+          </div>
+          <div class="mt-2 bg-stone-50 border border-studio-border rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-studio-ink">直接数値を入力（0.5mm刻み・即時反映）</span>
+              <span class="text-[10px] font-mono text-studio-muted">0.5〜50.0mm</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="nudgeCustomSpacing(-0.5)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">-0.5mm</button>
+              <input type="number" id="custom-spacing-val" step="0.5" min="0.5" max="50" value="${state.rule.spacing}" oninput="onLiveCustomSpacingInput(false)" onchange="onLiveCustomSpacingInput(true)" class="flex-1 min-w-0 text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+              <button type="button" onclick="nudgeCustomSpacing(0.5)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">+0.5mm</button>
+            </div>
           </div>
         `;
       } else if (step === 4) {
         const isDot = state.rule.ruleType === 'dot';
-        questionHtml = isDot
-          ? `<p>ディテールにもこだわりましょう！<b>ドットの大きさ</b>はどのくらいがよろしいですか？</p>`
-          : `<p>ディテールにもこだわりましょう！<b>線の太さ</b>はどのくらいにしますか？細めだと上品に、太めだとガイドがはっきりします。</p>`;
-        buttonsHtml = isDot
-          ? `
+        if (isDot) {
+          const dd = Math.round(state.rule.dotDiameter * 100) / 100;
+          buttonsHtml = `
             <div class="grid grid-cols-3 gap-1.5">
-              ${buildChoiceBtn('控えめ (0.4mm)', 'さりげない点', "answerStep4Dot(0.4, '控えめ（0.4mm）')")}
-              ${buildChoiceBtn('標準 (0.6mm)', '見やすい標準サイズ', "answerStep4Dot(0.6, '標準（0.6mm）')")}
-              ${buildChoiceBtn('くっきり (0.9mm)', 'はっきり見える点', "answerStep4Dot(0.9, 'くっきり（0.9mm）')")}
+              ${buildChoiceBtn('控えめ (0.40mm)', 'さりげない点', "previewStep4Dot(0.4, '控えめ（0.40mm）')", dd === 0.4)}
+              ${buildChoiceBtn('標準 (0.60mm)', '見やすい標準サイズ', "previewStep4Dot(0.6, '標準（0.60mm）')", dd === 0.6)}
+              ${buildChoiceBtn('くっきり (0.90mm)', 'はっきり見える点', "previewStep4Dot(0.9, 'くっきり（0.90mm）')", dd === 0.9)}
             </div>
-          `
-          : `
-            <div class="grid grid-cols-3 gap-1.5">
-              ${buildChoiceBtn('極細 (0.15mm)', '繊細で上品な線', "answerStep4Line(0.15, '極細（0.15mm）')")}
-              ${buildChoiceBtn('標準 (0.25mm)', '印刷に最適な太さ', "answerStep4Line(0.25, '標準（0.25mm）')")}
-              ${buildChoiceBtn('太め (0.40mm)', 'くっきり見やすい線', "answerStep4Line(0.40, '太め（0.40mm）')")}
+            <div class="mt-2 bg-stone-50 border border-studio-border rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-studio-ink">直接数値を入力（0.05mm刻み・即時反映）</span>
+                <span class="text-[10px] font-mono text-studio-muted">0.10〜5.00mm</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="nudgeCustomDot(-0.05)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">-0.05</button>
+                <input type="number" id="custom-dot-val" step="0.05" min="0.10" max="5.00" value="${fmtFineMm(dd)}" oninput="onLiveCustomDotInput(false)" onchange="onLiveCustomDotInput(true)" class="flex-1 min-w-0 text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+                <button type="button" onclick="nudgeCustomDot(0.05)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">+0.05</button>
+              </div>
             </div>
           `;
+        } else {
+          const th = Math.round(state.rule.thickness * 100) / 100;
+          buttonsHtml = `
+            <div class="grid grid-cols-3 gap-1.5">
+              ${buildChoiceBtn('極細 (0.15mm)', '繊細で上品な線', "previewStep4Line(0.15, '極細（0.15mm）')", th === 0.15)}
+              ${buildChoiceBtn('標準 (0.25mm)', '印刷に最適な太さ', "previewStep4Line(0.25, '標準（0.25mm）')", th === 0.25)}
+              ${buildChoiceBtn('太め (0.40mm)', 'くっきり見やすい線', "previewStep4Line(0.40, '太め（0.40mm）')", th === 0.40)}
+            </div>
+            <div class="mt-2 bg-stone-50 border border-studio-border rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-studio-ink">直接数値を入力（0.05mm刻み・即時反映）</span>
+                <span class="text-[10px] font-mono text-studio-muted">0.05〜3.00mm</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="nudgeCustomThickness(-0.05)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">-0.05</button>
+                <input type="number" id="custom-thickness-val" step="0.05" min="0.05" max="3.00" value="${fmtFineMm(th)}" oninput="onLiveCustomThicknessInput(false)" onchange="onLiveCustomThicknessInput(true)" class="flex-1 min-w-0 text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+                <button type="button" onclick="nudgeCustomThickness(0.05)" class="px-2.5 h-8 rounded-lg bg-white border border-studio-border font-bold text-xs hover:bg-stone-100 shrink-0">+0.05</button>
+              </div>
+            </div>
+          `;
+        }
       } else if (step === 5) {
-        questionHtml = `<p>ノートの雰囲気を決める<b>インクの色と濃さ</b>を選びましょう。書いた文字が引き立つ色を揃えました！</p>`;
+        const curCol = state.rule.color;
+        const curOp = state.rule.opacity;
         buttonsHtml = `
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            ${buildColorChoiceBtn('#9CA3AF', 0.60, 'ライトグレー', '目に優しい薄め', "answerStep5('#9CA3AF', 0.60, 'ライトグレー')")}
-            ${buildColorChoiceBtn('#6B7280', 0.75, '標準グレー', '文字が引き立つ定番', "answerStep5('#6B7280', 0.75, '標準グレー')")}
-            ${buildColorChoiceBtn('#1A1A1A', 0.85, 'くっきり墨黒', 'コントラスト重視', "answerStep5('#1A1A1A', 0.85, 'くっきり墨黒')")}
-            ${buildColorChoiceBtn('#2563EB', 0.70, '爽やかブルー', '清潔感のある青罫', "answerStep5('#2563EB', 0.70, '爽やかブルー')")}
-            ${buildColorChoiceBtn('#15803D', 0.70, '落ち着きグリーン', '目に優しい緑罫', "answerStep5('#15803D', 0.70, '落ち着きグリーン')")}
-            ${buildColorChoiceBtn('#DC2626', 0.65, 'アクセントレッド', '暗記・チェック用', "answerStep5('#DC2626', 0.65, 'アクセントレッド')")}
+            ${buildColorChoiceBtn('#9CA3AF', 0.60, 'ライトグレー', '目に優しい薄め', "previewStep5('#9CA3AF', 0.60, 'ライトグレー')", curCol === '#9CA3AF' && curOp === 0.60)}
+            ${buildColorChoiceBtn('#6B7280', 0.75, '標準グレー', '文字が引き立つ定番', "previewStep5('#6B7280', 0.75, '標準グレー')", curCol === '#6B7280' && curOp === 0.75)}
+            ${buildColorChoiceBtn('#1A1A1A', 0.85, 'くっきり墨黒', 'コントラスト重視', "previewStep5('#1A1A1A', 0.85, 'くっきり墨黒')", curCol === '#1A1A1A' && curOp === 0.85)}
+            ${buildColorChoiceBtn('#2563EB', 0.70, '爽やかブルー', '清潔感のある青罫', "previewStep5('#2563EB', 0.70, '爽やかブルー')", curCol === '#2563EB')}
+            ${buildColorChoiceBtn('#15803D', 0.70, '落ち着きグリーン', '目に優しい緑罫', "previewStep5('#15803D', 0.70, '落ち着きグリーン')", curCol === '#15803D')}
+            ${buildColorChoiceBtn('#DC2626', 0.65, 'アクセントレッド', '暗記・チェック用', "previewStep5('#DC2626', 0.65, 'アクセントレッド')", curCol === '#DC2626')}
           </div>
         `;
       } else if (step === 6) {
-        questionHtml = `<p>いよいよ仕上げです！<b>周りの余白と外枠</b>をどう仕立てましょうか？</p>`;
+        const m = state.margins;
+        const fb = state.frameBorder;
+        const isStdNoFrame = m.top === 15 && m.bottom === 15 && m.left === 12 && m.right === 12 && !fb;
+        const isWideNoFrame = m.top === 20 && m.bottom === 20 && m.left === 18 && m.right === 18 && !fb;
+        const isStdFrame = m.top === 15 && m.bottom === 15 && m.left === 12 && m.right === 12 && fb;
+
         buttonsHtml = `
-          <div class="grid grid-cols-2 gap-1.5">
-            ${buildChoiceBtn('標準余白 (上下15/左右12)', 'バランス重視・枠なし', "answerStep6(15, 15, 12, 12, false, '標準余白（枠なし）')")}
-            ${buildChoiceBtn('ゆったり余白 (上下20/左右18)', 'タイトルや日付欄に', "answerStep6(20, 20, 18, 18, false, 'ゆったり余白（枠なし）')")}
-            ${buildChoiceBtn('標準余白 ＋ 外枠線あり', 'きっちり囲むスタイル', "answerStep6(15, 15, 12, 12, true, '標準余白＋外枠線あり')")}
-            ${buildChoiceBtn('余白狭め (上下8/左右8)', '紙面いっぱいに書く', "answerStep6(8, 8, 8, 8, false, '余白狭め（8mm）')")}
+          <div class="grid grid-cols-3 gap-1.5">
+            ${buildChoiceBtn('標準余白 (15/12)', 'バランス重視・枠なし', "previewStep6(15, 15, 12, 12, false, '標準余白（枠なし）')", isStdNoFrame)}
+            ${buildChoiceBtn('ゆったり (20/18)', 'タイトルや日付欄に', "previewStep6(20, 20, 18, 18, false, 'ゆったり余白（枠なし）')", isWideNoFrame)}
+            ${buildChoiceBtn('標準 ＋ 外枠線', 'きっちり囲むスタイル', "previewStep6(15, 15, 12, 12, true, '標準余白＋外枠線あり')", isStdFrame)}
+          </div>
+          <div class="mt-2 bg-stone-50 border border-studio-border rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-studio-ink">直接数値を入力（0.5mm刻み・即時反映）</span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-studio-ink cursor-pointer">
+                <input type="checkbox" id="custom-frame-border" ${state.frameBorder ? 'checked' : ''} onchange="onLiveCustomMarginsInput(true)" class="rounded border-stone-300 text-studio-ink">
+                <span>外枠線あり</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-0.5">上 (mm)</label>
+                <input type="number" id="custom-margin-top" step="0.5" min="0" max="100" value="${m.top}" oninput="onLiveCustomMarginsInput(false)" onchange="onLiveCustomMarginsInput(true)" class="w-full text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-0.5">下 (mm)</label>
+                <input type="number" id="custom-margin-bottom" step="0.5" min="0" max="100" value="${m.bottom}" oninput="onLiveCustomMarginsInput(false)" onchange="onLiveCustomMarginsInput(true)" class="w-full text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-0.5">左 (mm)</label>
+                <input type="number" id="custom-margin-left" step="0.5" min="0" max="100" value="${m.left}" oninput="onLiveCustomMarginsInput(false)" onchange="onLiveCustomMarginsInput(true)" class="w-full text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-studio-muted mb-0.5">右 (mm)</label>
+                <input type="number" id="custom-margin-right" step="0.5" min="0" max="100" value="${m.right}" oninput="onLiveCustomMarginsInput(false)" onchange="onLiveCustomMarginsInput(true)" class="w-full text-center font-mono font-bold text-xs bg-white border border-studio-border rounded-lg py-1.5">
+              </div>
+            </div>
           </div>
         `;
       } else if (step === 7) {
-        const typeLabel = RULE_TYPE_LABELS[state.rule.ruleType] || '';
-        const marginNote = getEffectiveMarginNote();
-        questionHtml = `
-          <p class="font-bold text-emerald-700">お待たせしました！オリジナルノートの完成です✨</p>
-          <p class="text-xs bg-stone-50 border border-studio-border rounded-xl p-2 font-mono">
-            ・用紙：${state.paper.preset} (${state.paper.width}×${state.paper.height}mm)<br>
-            ・罫線：${typeLabel} / 間隔 ${state.rule.spacing}mm<br>
-            ・配置：${marginNote.replace(/^（|）$/g, '')}
-          </p>
-          <p class="text-xs text-studio-muted">ミリ単位の印刷用PDFをすぐにお渡しできます。特定の線だけ抜きたいときは、上の「1本消す/戻す」から教えてくださいね。</p>
-        `;
         buttonsHtml = `
           <div class="space-y-2">
             <div class="grid grid-cols-2 gap-2">
@@ -1245,28 +1623,45 @@
                 両面反転: ${state.export.mirrorEven ? 'ON' : 'OFF'}
               </button>
             </div>
+            ${redFullBackBtnHtml}
           </div>
         `;
       }
 
-      appendMessage('bot', questionHtml);
-      if (quickArea) quickArea.innerHTML = buttonsHtml;
+      quickArea.innerHTML = confirmBarHtml + buttonsHtml;
     }
 
-    function buildChoiceBtn(title, sub, onclickCode) {
+    function buildChoiceBtn(title, sub, onclickCode, isSelected = false, isCustomBtn = false) {
+      const baseClass = isSelected
+        ? 'bg-amber-50 border-2 border-studio-ink ring-1 ring-studio-ink/20'
+        : isCustomBtn
+          ? 'bg-stone-50 hover:bg-stone-100 border border-dashed border-stone-400 hover:border-studio-ink'
+          : 'bg-white hover:bg-stone-50 border border-studio-border hover:border-studio-ink';
+
+      const badgeHtml = isSelected
+        ? `<span class="inline-block ml-1 text-[9px] font-bold bg-studio-ink text-white px-1.5 py-0.2 rounded-full">表示中</span>`
+        : '';
+
       return `
-        <button type="button" onclick="${onclickCode}" class="text-left bg-white hover:bg-stone-50 active:scale-98 border border-studio-border hover:border-studio-ink rounded-xl px-3 py-2 transition shadow-2xs">
-          <div class="text-xs font-bold text-studio-ink leading-snug">${title}</div>
-          <div class="text-[10px] text-studio-muted leading-tight mt-0.5">${sub}</div>
+        <button type="button" onclick="${onclickCode}" class="text-left ${baseClass} active:scale-98 rounded-xl px-3 py-2 transition shadow-2xs">
+          <div class="text-xs font-bold text-studio-ink leading-snug flex items-center justify-between gap-1">
+            <span class="truncate">${title}</span>
+            ${badgeHtml}
+          </div>
+          <div class="text-[10px] text-studio-muted leading-tight mt-0.5 truncate">${sub}</div>
         </button>
       `;
     }
 
-    function buildColorChoiceBtn(hex, opacity, title, sub, onclickCode) {
+    function buildColorChoiceBtn(hex, opacity, title, sub, onclickCode, isSelected = false) {
+      const baseClass = isSelected
+        ? 'bg-amber-50 border-2 border-studio-ink ring-1 ring-studio-ink/20'
+        : 'bg-white hover:bg-stone-50 border border-studio-border hover:border-studio-ink';
+
       return `
-        <button type="button" onclick="${onclickCode}" class="text-left bg-white hover:bg-stone-50 active:scale-98 border border-studio-border hover:border-studio-ink rounded-xl px-2.5 py-2 transition shadow-2xs flex items-center gap-2">
+        <button type="button" onclick="${onclickCode}" class="text-left ${baseClass} active:scale-98 rounded-xl px-2.5 py-2 transition shadow-2xs flex items-center gap-2">
           <span class="w-5 h-5 rounded-full shrink-0 border border-black/10" style="background-color: ${hex}; opacity: ${opacity};"></span>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="text-xs font-bold text-studio-ink truncate">${title}</div>
             <div class="text-[10px] text-studio-muted truncate">${sub}</div>
           </div>
@@ -1275,9 +1670,9 @@
     }
 
     /**
-     * 各ステップの回答ハンドラ（デザイナーのリアクション付き）
+     * 各ステップの「プレビュー試作」ハンドラ（即座には次へ進まず「〜でいいですか？」と聞く）
      */
-    function answerStep1(ruleType, label) {
+    function previewStep1(ruleType, label) {
       state.rule.ruleType = ruleType;
       state.rule.deletedKeys = {};
       state.deleteHistory = [];
@@ -1286,89 +1681,90 @@
         state.rule.spacing = 5.0;
       }
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      appendMessage('bot', `<p class="text-xs text-studio-muted">「${label}」ですね、承知しました！紙面の中央に美しく収まるよう下描きを整えました${getEffectiveMarginNote()}。</p>`);
-      state.step = 2;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      const spacingHint =
+        ruleType.startsWith('grid') || ruleType === 'dot'
+          ? `方眼・ドットに合わせて仮の間隔を${fmtMm(state.rule.spacing)}mmにしています。`
+          : '';
+      enterPreviewConfirm(label, `${spacingHint}${getEffectiveMarginNote()}`);
     }
 
-    function answerStep2(preset, w, h, label) {
+    function previewStep2(preset, w, h, label) {
       state.paper.preset = preset;
       state.paper.width = w;
       state.paper.height = h;
       state.lastTopic = 'paper';
       refreshAll();
       fitPageToViewport();
-      appendMessage('user', `${label}（${w}×${h}mm）にします`);
-      state.step = 3;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label, getEffectiveMarginNote());
     }
 
-    function answerStep3(spacing, label) {
+    function previewStep3(spacing, label) {
       state.rule.spacing = spacing;
       state.rule.deletedKeys = {};
       state.deleteHistory = [];
       state.lastTopic = 'spacing';
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      appendMessage('bot', `<p class="text-xs text-studio-muted">${spacing}mmピッチですね。端数が出ないよう上下左右の余白をミリ単位でバランス調整しました${getEffectiveMarginNote()}。</p>`);
-      state.step = 4;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label, getEffectiveMarginNote());
     }
 
-    function answerStep4Line(thickness, label) {
+    function previewStep4Line(thickness, label) {
       state.rule.thickness = thickness;
       state.lastTopic = 'thickness';
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      state.step = 5;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label);
     }
 
-    function answerStep4Dot(dotDiameter, label) {
+    function previewStep4Dot(dotDiameter, label) {
       state.rule.dotDiameter = dotDiameter;
       state.lastTopic = 'thickness';
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      state.step = 5;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label);
     }
 
-    function answerStep5(color, opacity, label) {
+    function previewStep5(color, opacity, label) {
       state.rule.color = color;
       state.rule.opacity = opacity;
       state.lastTopic = 'color';
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      state.step = 6;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label);
     }
 
-    function answerStep6(top, bottom, left, right, frameBorder, label) {
+    function previewStep6(top, bottom, left, right, frameBorder, label) {
       state.margins = { top, bottom, left, right };
       state.frameBorder = frameBorder;
       state.lastTopic = 'margins';
       refreshAll();
-      appendMessage('user', `${label} にします`);
-      state.step = 7;
-      renderCurrentStepPrompt();
+      appendMessage('user', `${label} を試す`);
+      enterPreviewConfirm(label, getEffectiveMarginNote());
     }
 
     function goPrevStep() {
       if (state.step > 1) {
+        state.pendingConfirm = false;
+        state.pendingSummary = '';
+        state.customInputOpen = false;
         state.step -= 1;
         renderCurrentStepPrompt();
       }
     }
 
     function jumpToStep(targetStep) {
+      state.pendingConfirm = false;
+      state.pendingSummary = '';
+      state.customInputOpen = false;
       state.step = targetStep;
       renderCurrentStepPrompt();
     }
 
     function toggleMirrorExport() {
       state.export.mirrorEven = !state.export.mirrorEven;
-      renderCurrentStepPrompt();
+      renderQuickControls();
       showToast(`偶数ページの左右余白反転：${state.export.mirrorEven ? 'ON' : 'OFF'}`);
     }
 
@@ -1380,292 +1776,6 @@
       fitPageToViewport();
       renderCurrentStepPrompt(true);
       showToast('最初からやり直します');
-    }
-
-    /**
-     * 優先度付きルールベースエンジン（NG判定 → 複合/プリセット → 数値/相対表現 → 基本単語 → 未対応案内）
-     */
-    function handleFreeTextSubmit(e) {
-      e.preventDefault();
-      const input = document.getElementById('chat-input');
-      if (!input) return;
-      const raw = input.value.trim();
-      if (!raw) return;
-      input.value = '';
-
-      appendMessage('user', escapeHtml(raw));
-
-      const text = raw
-        .replace(/[０-９．ａ-ｚＡ-Ｚ×]/g, s => {
-          if (s === '×') return 'x';
-          return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
-        })
-        .toLowerCase();
-
-      // 【優先度1】NGワード判定（無茶な要望・非対応機能への誤反応を防止）
-      for (const rule of NG_RULES) {
-        const hitWord = rule.words.find(w => text.includes(w));
-        if (hitWord) {
-          appendMessage('bot', `<p class="font-semibold text-rose-700">申し訳ありません、そのご要望は私の方では対応できないんです。</p><p class="text-xs">${rule.reason}</p>`);
-          return;
-        }
-      }
-
-      let handled = false;
-      let replyNotes = [];
-
-      // 【優先度2】一括プリセット・複合表現
-      if (text.includes('大学ノート')) {
-        state.paper = { preset: 'B5', width: 182, height: 257 };
-        state.rule.ruleType = 'ruled-solid';
-        state.rule.spacing = 7.0;
-        state.rule.color = '#6B7280';
-        state.rule.opacity = 0.75;
-        state.rule.deletedKeys = {};
-        replyNotes.push('大学ノート定番（B5・横罫7mm・標準グレー）に設定');
-        handled = true;
-      } else if (text.includes('バレットジャーナル')) {
-        state.paper = { preset: 'A5', width: 148, height: 210 };
-        state.rule.ruleType = 'dot';
-        state.rule.spacing = 5.0;
-        state.rule.color = '#9CA3AF';
-        state.rule.opacity = 0.65;
-        state.rule.deletedKeys = {};
-        replyNotes.push('バレットジャーナル仕様（A5・ドット5mm・ライトグレー）に設定');
-        handled = true;
-      }
-
-      // カスタム寸法（例：150x200、幅150高さ200）
-      const customDimMatch = text.match(/(\d{2,3})\s*[x*＊]\s*(\d{2,3})/);
-      if (customDimMatch) {
-        const w = Math.min(600, Math.max(50, parseInt(customDimMatch[1], 10)));
-        const h = Math.min(600, Math.max(50, parseInt(customDimMatch[2], 10)));
-        state.paper = { preset: 'CUSTOM', width: w, height: h };
-        state.lastTopic = 'paper';
-        replyNotes.push(`カスタムサイズ（${w}×${h}mm）に変更`);
-        handled = true;
-      } else if (text.includes('a4横') || (text.includes('a4') && text.includes('横'))) {
-        state.paper = { preset: 'A4-L', width: 297, height: 210 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をA4横向き（297×210mm）に変更');
-        handled = true;
-      } else if (text.includes('a4')) {
-        state.paper = { preset: 'A4', width: 210, height: 297 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をA4（210×297mm）に変更');
-        handled = true;
-      } else if (text.includes('a5')) {
-        state.paper = { preset: 'A5', width: 148, height: 210 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をA5（148×210mm）に変更');
-        handled = true;
-      } else if (text.includes('b5')) {
-        state.paper = { preset: 'B5', width: 182, height: 257 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をB5（182×257mm）に変更');
-        handled = true;
-      } else if (text.includes('b6')) {
-        state.paper = { preset: 'B6', width: 128, height: 182 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をB6（128×182mm）に変更');
-        handled = true;
-      } else if (text.includes('バイブル')) {
-        state.paper = { preset: 'BIBLE', width: 95, height: 170 };
-        state.lastTopic = 'paper';
-        replyNotes.push('用紙をバイブル（95×170mm）に変更');
-        handled = true;
-      }
-
-      // 罫線種類判定
-      if (text.includes('ドット')) {
-        state.rule.ruleType = 'dot';
-        state.lastTopic = 'ruleType';
-        replyNotes.push('ドット方眼に変更');
-        handled = true;
-      } else if (text.includes('方眼')) {
-        state.rule.ruleType = text.includes('点線') ? 'grid-dotted' : 'grid-solid';
-        state.lastTopic = 'ruleType';
-        replyNotes.push(text.includes('点線') ? '方眼（点線）に変更' : '方眼（実線）に変更');
-        handled = true;
-      } else if (text.includes('縦罫') || (text.includes('縦') && !text.includes('横'))) {
-        state.rule.ruleType = text.includes('点線') ? 'vert-dotted' : 'vert-solid';
-        state.lastTopic = 'ruleType';
-        replyNotes.push(text.includes('点線') ? '縦罫（点線）に変更' : '縦罫（実線）に変更');
-        handled = true;
-      } else if (text.includes('横罫') || (text.includes('横') && !text.includes('a4'))) {
-        state.rule.ruleType = text.includes('点線') ? 'ruled-dotted' : 'ruled-solid';
-        state.lastTopic = 'ruleType';
-        replyNotes.push(text.includes('点線') ? '横罫（点線）に変更' : '横罫（実線）に変更');
-        handled = true;
-      } else if (text.includes('点線')) {
-        if (state.rule.ruleType.startsWith('grid')) state.rule.ruleType = 'grid-dotted';
-        else if (state.rule.ruleType.startsWith('vert')) state.rule.ruleType = 'vert-dotted';
-        else state.rule.ruleType = 'ruled-dotted';
-        replyNotes.push('点線スタイルに変更');
-        handled = true;
-      } else if (text.includes('実線')) {
-        if (state.rule.ruleType.startsWith('grid')) state.rule.ruleType = 'grid-solid';
-        else if (state.rule.ruleType.startsWith('vert')) state.rule.ruleType = 'vert-solid';
-        else state.rule.ruleType = 'ruled-solid';
-        replyNotes.push('実線スタイルに変更');
-        handled = true;
-      }
-
-      // 【優先度3】数値・A罫/B罫・相対表現の判定
-      if (text.includes('a罫')) {
-        state.rule.spacing = 7.0;
-        state.rule.deletedKeys = {};
-        state.lastTopic = 'spacing';
-        replyNotes.push('間隔をA罫（7.0mm）に変更');
-        handled = true;
-      } else if (text.includes('b罫')) {
-        state.rule.spacing = 6.0;
-        state.rule.deletedKeys = {};
-        state.lastTopic = 'spacing';
-        replyNotes.push('間隔をB罫（6.0mm）に変更');
-        handled = true;
-      } else {
-        const mmMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:mm|ミリ)/);
-        if (mmMatch) {
-          const val = parseFloat(mmMatch[1]);
-          if (val >= 2 && val <= 40) {
-            state.rule.spacing = val;
-            state.rule.deletedKeys = {};
-            state.lastTopic = 'spacing';
-            replyNotes.push(`間隔を ${val}mm に変更`);
-            handled = true;
-          }
-        }
-      }
-
-      // 相対表現（太く/細く）
-      if (text.includes('太く')) {
-        if (state.rule.ruleType === 'dot') {
-          state.rule.dotDiameter = Math.min(2.0, Math.round((state.rule.dotDiameter + 0.2) * 10) / 10);
-          replyNotes.push(`ドット径を大きく（${state.rule.dotDiameter}mm）変更`);
-        } else {
-          state.rule.thickness = Math.min(1.5, Math.round((state.rule.thickness + 0.1) * 100) / 100);
-          replyNotes.push(`線を少し太く（${state.rule.thickness}mm）変更`);
-        }
-        state.lastTopic = 'thickness';
-        handled = true;
-      } else if (text.includes('細く') || text.includes('小さく')) {
-        if (state.rule.ruleType === 'dot') {
-          state.rule.dotDiameter = Math.max(0.2, Math.round((state.rule.dotDiameter - 0.2) * 10) / 10);
-          replyNotes.push(`ドット径を小さく（${state.rule.dotDiameter}mm）変更`);
-        } else {
-          state.rule.thickness = Math.max(0.08, Math.round((state.rule.thickness - 0.08) * 100) / 100);
-          replyNotes.push(`線を少し細く（${state.rule.thickness}mm）変更`);
-        }
-        state.lastTopic = 'thickness';
-        handled = true;
-      }
-
-      // 【優先度4】色・濃淡辞書マッチング
-      let colorMatched = false;
-      for (const entry of COLOR_DICT) {
-        if (entry.words.some(w => text.includes(w))) {
-          state.rule.color = entry.color;
-          state.rule.opacity = entry.opacity;
-          state.lastTopic = 'color';
-          replyNotes.push(`色を「${entry.label}」に変更`);
-          handled = true;
-          colorMatched = true;
-          break;
-        }
-      }
-
-      // 色名なしの「薄く」「濃く」単体指定
-      if (!colorMatched) {
-        if (text.includes('薄く') || text.includes('目立たなく')) {
-          state.rule.opacity = Math.max(0.15, Math.round((state.rule.opacity - 0.2) * 100) / 100);
-          replyNotes.push(`線の濃さを少し薄く（透明度${Math.round(state.rule.opacity * 100)}%）調整`);
-          handled = true;
-        } else if (text.includes('濃く') || text.includes('くっきり')) {
-          state.rule.opacity = Math.min(1.0, Math.round((state.rule.opacity + 0.2) * 100) / 100);
-          replyNotes.push(`線の濃さをくっきり（透明度${Math.round(state.rule.opacity * 100)}%）調整`);
-          handled = true;
-        }
-      }
-
-      // 余白・外枠・文脈に応じた「広く/狭く」
-      if (text.includes('余白')) {
-        state.lastTopic = 'margins';
-        if (text.includes('広') || text.includes('大')) {
-          state.margins = { top: 20, bottom: 20, left: 18, right: 18 };
-          replyNotes.push('余白を広め（上下20/左右18mm）に変更');
-          handled = true;
-        } else if (text.includes('狭') || text.includes('小')) {
-          state.margins = { top: 8, bottom: 8, left: 8, right: 8 };
-          replyNotes.push('余白を狭め（8mm）に変更');
-          handled = true;
-        }
-      } else if (!handled && (text.includes('広く') || text.includes('狭く'))) {
-        const delta = text.includes('広く') ? 1.0 : -1.0;
-        if (state.lastTopic === 'margins') {
-          const mDelta = delta * 3;
-          state.margins.top = Math.max(4, state.margins.top + mDelta);
-          state.margins.bottom = Math.max(4, state.margins.bottom + mDelta);
-          state.margins.left = Math.max(4, state.margins.left + mDelta);
-          state.margins.right = Math.max(4, state.margins.right + mDelta);
-          replyNotes.push(`余白を少し${delta > 0 ? '広く' : '狭く'}調整`);
-        } else {
-          state.rule.spacing = Math.min(40, Math.max(2, Math.round((state.rule.spacing + delta) * 10) / 10));
-          state.rule.deletedKeys = {};
-          replyNotes.push(`線の間隔を ${state.rule.spacing}mm に調整`);
-        }
-        handled = true;
-      }
-
-      if (text.includes('枠あり') || text.includes('外枠')) {
-        state.frameBorder = true;
-        replyNotes.push('外枠線を追加');
-        handled = true;
-      } else if (text.includes('枠なし')) {
-        state.frameBorder = false;
-        replyNotes.push('外枠線を解除');
-        handled = true;
-      }
-
-      // 1本削除モード切り替え・全復活
-      if (text.includes('全復活') || text.includes('全部戻') || text.includes('元に戻')) {
-        restoreAllDeleted();
-        appendMessage('bot', `<p>削除していた罫線をすべて元の状態に復活しました！</p>`);
-        return;
-      }
-      if (text.includes('消') || text.includes('削除')) {
-        setInteractionMode('eraser');
-        appendMessage('bot', `<p>上のプレビューを<b>「1本消す/戻す」モード</b>に切り替えました。消したい線をタップして、終わったら画面下の緑色ボタン<b>「消去を完了する」</b>を押してくださいね！</p>`);
-        return;
-      }
-
-      // PDFダウンロード要求
-      if (text.includes('pdf') || text.includes('ダウンロード') || text.includes('保存')) {
-        refreshAll();
-        downloadPDF();
-        appendMessage('bot', `<p>現在の仕様で実寸印刷用PDFを書き出しました！ぜひ印刷して書き心地をお試しください。</p>`);
-        return;
-      }
-
-      if (handled) {
-        refreshAll();
-        fitPageToViewport();
-        const extra = `<p class="text-xs text-studio-muted">${getEffectiveMarginNote()}</p>`;
-        appendMessage('bot', `<p>承知しました！${replyNotes.join('・')}いたしました。</p>${extra}`);
-        if (state.step < TOTAL_STEPS) {
-          state.step += 1;
-        }
-        renderCurrentStepPrompt();
-      } else {
-        // 【優先度5】どれにも当てはまらない場合
-        appendMessage('bot', `
-          <p class="font-semibold text-rose-700">すみません、そちらのご指示は私の方では対応できないか、うまく読み取れませんでした（無理です）。</p>
-          <p class="text-xs text-studio-muted">下の選択肢をタップしていただくか、次のように教えていただけますか？<br>
-          ・サイズ：「A4」「B5」「A4横向き」「150x200」<br>
-          ・間隔/太さ：「7mm」「A罫」「少し広く」「細く」<br>
-          ・色/濃淡：「薄い青」「濃い緑」「ライトグレー」</p>
-        `);
-      }
     }
 
     function escapeHtml(str) {
